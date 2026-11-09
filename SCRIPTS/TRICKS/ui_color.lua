@@ -189,7 +189,7 @@ local function drawSummary(R, w, h, full)
   text(x2, y, isNew and not newFits and "NEW BEST" or "BEST", SMLSIZE, isNew and C.accent or C.dim)
   text(x2, y + S, best, MIDSIZE, C.text)
   if isNew and newFits then text(nx, y + S, "NEW!", MIDSIZE + BLINK, C.accent) end
-  local secs = floor(D.armed and (getTime() / 100 - D.armT) or D.flightTime)
+  local secs = floor(D.armed and (D.flightBase + getTime() / 100 - D.armT) or D.flightTime)
   text(floor(2 * w / 3) + 10, y, "TIME", SMLSIZE, C.dim)
   text(floor(2 * w / 3) + 10, y + S, floor(secs / 60) .. ":" .. string.format("%02d", secs % 60),
     MIDSIZE, C.text)

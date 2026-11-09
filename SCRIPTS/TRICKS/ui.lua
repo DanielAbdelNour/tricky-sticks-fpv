@@ -94,7 +94,7 @@ local function drawSummary(R)
   x = pair(0, 47, "STYLE", D.stylePts)
   x = pair(x, 47, "CRASH", c[E.EV_CRASH])
   lcd.drawText(x, 47, "TIME", S)
-  local secs = D.armed and (getTime() / 100 - D.armT) or D.flightTime
+  local secs = D.armed and (D.flightBase + getTime() / 100 - D.armT) or D.flightTime
   lcd.drawTimer(lcd.getLastRightPos() + 2, 47, floor(secs), S)
   lcd.drawText(0, 57, "ENTER: next page", S)
 end

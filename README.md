@@ -109,7 +109,7 @@ with your radio, EdgeTX version and the **MEM** number from the STATUS page.
 | Freestyle | up to 10 every 5 s | `SENDING IT!` / `FULL SEND!` | see below |
 | Combo | ×2 … ×5 | `FRONT FLIP! X2` | trick within 3 s of the previous one; a crash breaks it |
 | Crash | 0 (configurable penalty) | `CRASH!` | see below; cancels any trick being checked and the combo |
-| New best | – | `NEW BEST!` | your score passes the saved high score (once per flight) |
+| New best | – | `NEW BEST!` | your score passes the saved high score (once per run) |
 
 A message stays up for 2 s, then the OSD falls back to `SCORE n`. Combo
 messages show the multiplier instead of the score (`BACK FLIP! X3`). The score
@@ -192,6 +192,14 @@ as a bar. Freestyle points don't interrupt a trick message on the OSD.
   the quad is upside down at the moment you arm, the script treats it as
   turtle mode and ignores everything until it is upright again. Then it waits
   the 2 s grace period again.
+
+### Keeping the score after a crash
+
+Re-arm within 5 minutes of disarming (after a crash, turtle or picking the
+quad up) and the run carries on: the score, trick counts and flight time are
+kept, only the combo starts again. Stay disarmed longer and the next arm starts
+from 0. Change the window with `KEEP_SCORE_TIME` (seconds); 0 starts every arm
+from 0.
 
 ### High score
 
@@ -292,6 +300,7 @@ likely to change:
 | `STYLE_MIN` / `STYLE_FULL` | 0.45 / 0.7 | Freestyle pays too often or never: raise or lower them. |
 | `STYLE_W_*` | 0.4 / 0.3 / 0.3 | Change what counts as aggressive (sticks / throttle / punches). |
 | `CRASH_TILT` / `CRASH_TIME` | 70° / 1 s | False crashes during fast forward flight: raise either. |
+| `KEEP_SCORE_TIME` | 300 | Re-arming within this many seconds keeps the score. 0: every arm starts from 0. |
 | `POINTS_*`, `MSG_*`, `NOUN_*` | | Your own scoring and wording. OSD text is 16 chars max including the score. |
 | `POINTS_*` = 0, `STYLE_POINTS` = 0 | | A trick keeps misfiring for you: switch it off (see below). |
 | `OSD` | true | `false` sends nothing to the quad: tricks only on the radio screen and in sound. |

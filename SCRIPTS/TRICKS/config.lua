@@ -20,6 +20,11 @@ return {
   POINTS_JUICY      = 35,        -- juicy flick (half flip and back)
   STYLE_POINTS      = 10,        -- max freestyle points per STYLE_PERIOD (0 = off)
   CRASH_PENALTY     = 0,         -- points subtracted on a crash (0 = none)
+  -- Re-arm within this many seconds of disarming (after a crash, turtle or
+  -- pick-up) and the run carries on: score, trick counts and flight time are
+  -- kept, only the combo resets. Stay disarmed longer and the next arm starts
+  -- from 0. 0 = every arm starts from 0.
+  KEEP_SCORE_TIME   = 300,
 
   ---------------------------------------------------------------------------
   -- OSD messages (UPPERCASE, max 16 chars including the score or "X3")

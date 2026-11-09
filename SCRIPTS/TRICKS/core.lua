@@ -176,7 +176,7 @@ function M.new(cfg)
     cooldownUntil = -1e9, crashLatched = false,
     combo = 0, bestCombo = 0, lastTrickT = -1e9,
     best = 0, bestAnnounced = false, bestQueued = false, bestDirty = false, newBest = false,
-    stylePts = 0, styleNow = 0, flightTime = 0,
+    stylePts = 0, styleNow = 0, flightTime = 0, flightBase = 0, disarmT = nil,
     msgText = nil, msgT = -1e9,
     lastEv = 0, lastEvT = -1e9, lastCount = 0,
     txt = nil, txtScore = nil,
@@ -275,17 +275,24 @@ local function episodesSince(S, since)
 end
 
 local function startFlight(S, t)
+  -- Re-armed soon after a disarm (crash, turtle, pick-up): carry on the run.
+  -- A config.lua from before 1.5.0 has no KEEP_SCORE_TIME: use the default.
+  local keep = S.disarmT and t - S.disarmT <= (S.cfg.KEEP_SCORE_TIME or 300)
   S.armed, S.armT = true, t
-  S.score, S.pending, S.msgText = 0, 0, nil
+  S.pending, S.msgText = 0, nil
   S.crashLatched, S.turtle, S.turtleChecked = false, false, false
   S.cooldownUntil = -1e9
   S.lastInvT, S.lastUpT = -1e9, -1e9
   for i = 1, 4 do S.epEnd[i] = -1e9 end
   S.jfDir = 0
-  for i = 1, M.NUM_EV do S.counts[i] = 0 end
-  S.combo, S.bestCombo, S.lastTrickT = 0, 0, -1e9
-  S.bestAnnounced, S.bestQueued, S.newBest = false, false, false
-  S.stylePts, S.styleNow, S.flightTime = 0, 0, 0
+  S.combo, S.lastTrickT, S.bestQueued, S.styleNow = 0, -1e9, false, 0
+  if keep then
+    S.flightBase = S.flightTime
+  else
+    S.score, S.flightBase, S.flightTime, S.stylePts = 0, 0, 0, 0
+    for i = 1, M.NUM_EV do S.counts[i] = 0 end
+    S.bestCombo, S.bestAnnounced, S.newBest = 0, false, false
+  end
   ringClear(S, 1, NCH)
   resetStyle(S)
   resetOrbit(S)
@@ -350,7 +357,8 @@ function M.update(S, t, armed, sRoll, sPitch, sYaw, thr, attOk, aPitch, aRoll, a
     if S.armed then
       S.armed = false
       S.pending = 0
-      S.flightTime = t - S.armT
+      S.flightTime = S.flightBase + t - S.armT
+      S.disarmT = t
       local ev = M.EV_DISARM
       local wasTilted = attOk and S.z < S.zt[Z_CRASH]
       if cfg.CRASH_ON_DISARM and wasTilted and not S.turtle and not S.crashLatched
