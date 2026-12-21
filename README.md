@@ -72,6 +72,34 @@ fit. Restart the radio once (later starts use less memory). If it keeps
 happening, [open an issue](https://github.com/DanielAbdelNour/tricky-sticks-fpv/issues)
 with your radio, EdgeTX version and the **MEM** number from the STATUS page.
 
+### Turning it off
+
+The radio screen has an **on/off page**. Turn the wheel to it (from the live
+page it's one click back) and press **ENTER**. On a colour radio, open the
+widget in full screen first; there you can also swipe to the page and tap.
+
+Off means no trick detection, no sound and no OSD messages: your own craft
+name comes back. The setting covers all models and is kept after a restart (in
+`SCRIPTS/TRICKS/off.txt`; delete the file to switch back on). It can only be
+changed while disarmed.
+
+Switched off, the script is still loaded. To stop it loading for a model, take
+it off that model's screens: set the telemetry screen from `trick` back to
+**None**, or remove the **Tricky FPV** widget.
+
+### Uninstalling
+
+1. Take it off the screens of every model that uses it (see above).
+2. Delete these from the SD card. **Don't delete the whole `SCRIPTS` or
+   `WIDGETS` folder**: your other scripts live there too.
+   - the `SCRIPTS/TRICKS` folder (this includes your high score, `best.txt`)
+   - `SCRIPTS/TELEMETRY/trick.lua` and `SCRIPTS/TELEMETRY/trick.luac`
+   - the `WIDGETS/TRICKY` folder
+3. Restart the radio.
+
+Nothing was installed on the quad. If it still shows a score as its craft
+name, power-cycle it.
+
 ## Betaflight and ELRS setup (required)
 
 - **OSD: enable the Craft Name element** (Configurator → OSD → "Craft name")
@@ -254,14 +282,15 @@ Short clips (around a second) work best.
 
 ### Black-and-white radios
 
-Three pages. Press **ENTER** (or turn the wheel) to switch. The script jumps to
-the live page when you arm and to the summary when you disarm.
+Three pages, plus the [on/off page](#turning-it-off). Press **ENTER** to switch
+between the three, or turn the wheel to go through all four. The script jumps
+to the live page when you arm and to the summary when you disarm.
 
 ```
 TRICKS              ARMED      LAST FLIGHT       DISARMED     STATUS           DISARMED
 SCORE  120     BEST 95         SCORE 120 BEST 120 NEW!        FM OK  ATT 6 HZ  YAW OK
                COMBO X3        ROLL 4 FRONT 2 BACK 1          STICKS OK      MEM 41
-LAST  2X ROLL         1s       LOOP 1 SPIN 2 ORBIT 1          MSP OK   WRITES 14
+LAST  2X ROLL         1s       LOOP 1 SPIN 2 ORBIT 1          MSP ok   WRITES 14
 STYLE [██████░░░░]  +18        MATTY 1 JUICY 2 COMBO X3       NAME MY WHOOP
 FM ok ATT 6 Hz MSP ok          STYLE 18 CRASH 1 TIME 02:34
 ```
@@ -269,11 +298,13 @@ FM ok ATT 6 Hz MSP ok          STYLE 18 CRASH 1 TIME 02:34
 ### Colour radios
 
 The widget has the same three pages: live (big score, best, combo, last
-trick, style bar and this flight's tricks), flight summary and status. It
+trick, style bar and this flight's tricks), flight summary and status, plus the
+[on/off page](#turning-it-off). It
 switches to the live page when you arm and to the summary when you land.
 To flip pages yourself, put the widget in full screen mode (select it, press
 **ENTER**, choose **Full screen**; long-press **RTN** to leave) and press
-**ENTER**, turn the wheel, tap or swipe. In a smaller zone it shows the
+**ENTER**, turn the wheel, tap or swipe (the wheel and swipes also reach the
+on/off page). In a smaller zone it shows the
 score, best, last trick and combo, with a status light (green: armed, grey:
 disarmed, red: no link or no flight mode).
 
@@ -371,7 +402,7 @@ make release V=1.0.0   # dist/tricky-sticks-fpv-1.0.0.zip (just SCRIPTS/)
   while it's shown. Its filename must stay at 6 characters or fewer.
 - `SCRIPTS/TRICKS/radio.lua`: sensors, sticks, sound and voice, high score
   file.
-- `SCRIPTS/TRICKS/ui.lua`: the three screen pages (black-and-white).
+- `SCRIPTS/TRICKS/ui.lua`: the four screen pages (black-and-white).
 - `WIDGETS/TRICKY/main.lua`: the colour-radio widget. A small entry point
   that loads the same modules as `trick.lua` plus `ui_color.lua`.
 - `SCRIPTS/TRICKS/ui_color.lua`: the colour screen, which adapts to the

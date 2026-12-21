@@ -16,6 +16,7 @@ local files = { ["/SCRIPTS/TRICKS/best.txt"] = "5",     -- fake SD card
 local played = {}
 local lastRight = 0
 local pagesSeen = {}
+local onScreen = {}                         -- texts drawn since last reset
 
 -- Integer check: EdgeTX's luaL_checkinteger silently truncates decimals.
 local isInt = math.type and function(v) return math.type(v) == "integer" end
@@ -122,6 +123,7 @@ local function text(x, y, s, f)
   assert(x >= 0 and x < 128 and y >= 0 and y < 64, "off screen: " .. x .. "," .. y .. " " .. s)
   lastRight = x + 5 * #s
   drawn = drawn + 1
+  onScreen[s] = true
   if s == "TRICKS: LOW MEMORY" then lowMemShown = true; uiFails = false end
   if s == "TRICKS" or s == "LAST FLIGHT" or s == "THIS FLIGHT" or s == "STATUS" then pagesSeen[s] = true end
 end
@@ -142,6 +144,7 @@ end })
 
 local script = assert(loadfile("SCRIPTS/TELEMETRY/trick.lua", "t", env))()
 script.init()
+local OFF = "/SCRIPTS/TRICKS/off.txt"
 
 local function step(secs, roll, pitch, rollRate, event)
   for _ = 1, math.floor(secs * 50) do
@@ -164,6 +167,7 @@ step(2.5, 0, 0)
 values.FM = "ACRO*"
 step(1.5, 0, 0)                             -- disarm: summary page, best saved
 step(0.1, 0, 0, nil, env.EVT_VIRTUAL_ENTER) -- -> status page
+step(0.1, 0, 0, nil, env.EVT_VIRTUAL_NEXT)  -- -> on/off page
 step(0.1, 0, 0, nil, env.EVT_VIRTUAL_NEXT)  -- -> live page
 
 -- Decode the SET_NAME writes that went out.
@@ -199,4 +203,48 @@ assert(heard == "arm/1 roll/1 roll/3 combo2/1 score/1 30"
 assert(lowMemShown, "fallback screen when the screen code can't load")
 assert(pagesSeen["TRICKS"] and pagesSeen["LAST FLIGHT"] and pagesSeen["STATUS"],
   "all pages drawn once memory allows")
+
+-- On/off page: reached with the wheel only, ENTER toggles it.
+local function press(ev) step(0.1, 0, 0, nil, ev); onScreen = {}; step(0.1, 0, 0) end
+local ENTER, NEXT, PREV = env.EVT_VIRTUAL_ENTER, env.EVT_VIRTUAL_NEXT, env.EVT_VIRTUAL_PREV
+local function fly()                        -- arm and roll; returns what it caused
+  local w, p, tn = #sent, #played, tones
+  values.FM, values.thr = "ACRO", 0
+  step(3, 0, 0)
+  step(0.6, 1, 0, math.rad(600))
+  values.Roll = 0
+  step(1.5, 0, 0)
+  return #sent - w, #played - p + tones - tn
+end
+local function land() values.FM, values.thr = "ACRO*", -1024; step(1.5, 0, 0) end
+
+for _ = 1, 7 do press(ENTER) end
+assert(not files[OFF], "paging with ENTER never reaches the toggle")
+for _ = 1, 4 do if onScreen["ON"] then break end press(NEXT) end
+assert(onScreen["ON"] and onScreen["ENTER: change"], "wheel reaches the on/off page")
+press(ENTER)
+assert(onScreen["OFF"] and files[OFF] == "1", "ENTER switches off and saves it")
+local w, s = fly()
+assert(w == 0 and s == 0, "off: nothing sent to the quad, no sound")
+press(ENTER)
+assert(files[OFF] == "1" and onScreen["DISARM TO CHANGE"], "can't toggle while armed")
+land()
+
+script = assert(loadfile("SCRIPTS/TELEMETRY/trick.lua", "t", env))()   -- radio restarted
+script.init()
+onScreen = {}; step(0.5, 0, 0)
+assert(onScreen["OFF"], "still off after a restart")
+w, s = fly()
+assert(s == 0, "off after a restart: no sound")
+for i = #sent - w + 1, #sent do assert(sent[i].cmd ~= 0x7C, "off after a restart: no name writes") end
+land()
+press(PREV)                                 -- live -> on/off page
+press(ENTER)
+assert(onScreen["ON"] and files[OFF] == "0", "ENTER switches it back on")
+w, s = fly()
+assert(w > 0 and s > 0, "on again: tricks are called out")
+press(PREV)
+press(ENTER)
+assert(files[OFF] == "0" and onScreen["DISARM TO CHANGE"], "can't switch off while armed")
+land()
 print("smoke ok")

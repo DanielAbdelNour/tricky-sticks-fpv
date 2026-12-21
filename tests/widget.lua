@@ -251,8 +251,24 @@ texts = {}
 drawAll(env.EVT_TOUCH_TAP, { x = 10, y = 10, tapCount = 1 }) -- -> live
 assert(texts["TRICKY STICKS FPV"], "tap: next page")
 texts = {}
-drawAll(env.EVT_TOUCH_SLIDE, { swipeRight = true }) -- -> status
-assert(texts["STATUS"], "swipe right: previous page")
+drawAll(env.EVT_TOUCH_SLIDE, { swipeRight = true }) -- -> on/off
+assert(texts["ON"], "swipe right: previous page")
+local OFF, osdBefore, playedBefore = "/SCRIPTS/TRICKS/off.txt", #osd, #played
+texts = {}
+drawAll(env.EVT_TOUCH_TAP, { x = 10, y = 10, tapCount = 1 })
+assert(texts["OFF"] and files[OFF] == "1", "tap switches off and saves it")
+values.FM = "ACRO"
+step(3, 0)
+step(0.6, 1, math.rad(600))
+values.Roll = 0
+step(1.5, 0)
+assert(#osd == osdBefore and #played == playedBefore, "off: no OSD text, no voice")
+drawAll(env.EVT_VIRTUAL_ENTER)
+assert(files[OFF] == "1" and texts["DISARM TO CHANGE"], "can't toggle while armed")
+values.FM = "ACRO*"
+step(1, 0)
+drawAll(env.EVT_VIRTUAL_ENTER)
+assert(files[OFF] == "0", "ENTER switches it back on")
 texts = {}
 drawAll(env.EVT_VIRTUAL_NEXT)                     -- -> live
 drawAll(env.EVT_VIRTUAL_NEXT)                     -- -> summary
@@ -264,7 +280,7 @@ D.score, D.best, D.stylePts, D.bestCombo, D.newBest = 99999, 99999, 9999, 12, tr
 for i = 1, #D.counts do D.counts[i] = 999 end
 D.armed, D.combo, D.lastTrickT, D.lastEv, D.lastCount, D.lastEvT, D.styleNow = true, 5, now / 100,
   radio.core.EV_FRONT, 3, now / 100 - 99, 1
-for _ = 1, 3 do drawAll(env.EVT_VIRTUAL_NEXT) end
+for _ = 1, 4 do drawAll(env.EVT_VIRTUAL_NEXT) end
 D.lastEv = radio.core.EV_LOOP
 drawAll()
 

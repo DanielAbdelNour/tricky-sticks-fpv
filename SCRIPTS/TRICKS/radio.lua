@@ -38,21 +38,18 @@ local function lookup()
 end
 
 ---------------------------------------------------------------------------
--- High score file (EdgeTX io API: io.read(file, len), io.write(file, s))
+-- Number files on the SD card: high score, and the on/off setting (1 = off).
+-- (EdgeTX io API: io.read(file, len), io.write(file, s))
 ---------------------------------------------------------------------------
-local function loadBest()
-  local f = io.open(cfg.BEST_FILE, "r")
-  if not f then return 0 end
-  local s = io.read(f, 16)
-  io.close(f)
-  return tonumber(s) or 0
-end
+local OFF_FILE = "/SCRIPTS/TRICKS/off.txt"
 
-local function saveBest(v)
-  local f = io.open(cfg.BEST_FILE, "w")
-  if not f then return end
-  io.write(f, tostring(v))
+-- Read the number in a file (0 if there's none), or write v to it.
+local function num(path, v)
+  local f = io.open(path, v and "w" or "r")
+  if not f then return 0 end
+  if v then io.write(f, tostring(v)) else v = tonumber(io.read(f, 16)) or 0 end
   io.close(f)
+  return v
 end
 
 ---------------------------------------------------------------------------
@@ -150,8 +147,7 @@ local function sound(ev, t)
   if ev == E.EV_STYLE then
     if D.styleNow >= cfg.STYLE_FULL then name = "fullsend" end
     if t - styleVoiceT < cfg.VOICE_STYLE_GAP then name = nil end
-  elseif ev == E.EV_ROLL or ev == E.EV_FRONT or ev == E.EV_BACK or ev == E.EV_LOOP
-      or ev == E.EV_SPIN or ev == E.EV_ORBIT or ev == E.EV_MATTY or ev == E.EV_JUICY then
+  elseif name and ev ~= E.EV_CRASH and ev ~= E.EV_ARM and ev ~= E.EV_BEST then   -- a trick
     local multi = D.lastCount > 1
     if multi and vClips[name .. D.lastCount] then name = name .. D.lastCount end
     -- Sometimes a generic line ("Nailed it!") instead; bigger ones for multis
@@ -234,7 +230,9 @@ function R.tick()
     attCount, attWinT = 0, t
   end
 
-  local ev = core.update(D, t, armedState, r, p, y, thr, attOk, ap, ar, ay)
+  -- Switched off: no detection, so D stays disarmed and nameTick (below)
+  -- puts the original craft name back.
+  local ev = R.off and 0 or core.update(D, t, armedState, r, p, y, thr, attOk, ap, ar, ay)
   if scanDir then scanVoices() end
   if ev ~= 0 then
     sound(ev, t)
@@ -243,10 +241,17 @@ function R.tick()
   end
   if D.bestDirty then
     D.bestDirty = false
-    saveBest(D.best)
+    num(cfg.BEST_FILE, D.best)
   end
 
   if N then msp.nameTick(N, t, core.osdText(D, t), linkUp) end
+end
+
+-- The on/off page. Only while disarmed, so a run never stops halfway.
+function R.toggle()
+  if R.armedState or D.armed then return end
+  R.off = not R.off
+  num(OFF_FILE, R.off and 1 or 0)
 end
 
 -- load(name) loads a module from /SCRIPTS/TRICKS/ (see trick.lua).
@@ -255,7 +260,8 @@ function R.init(load)
   core = load("core.lua")
   msp = load("msp.lua")
   D = core.new(cfg)
-  D.best = loadBest()
+  D.best = num(cfg.BEST_FILE)
+  R.off = num(OFF_FILE) == 1
   R.cfg, R.core, R.D = cfg, core, D
   if cfg.VOICE then
     math.randomseed(getTime())

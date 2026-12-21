@@ -3,14 +3,15 @@
 -- black-and-white screen is ui.lua.
 --
 -- The layout adapts to the zone. A big zone (full screen, or a large part of
--- one) gets three pages like the B&W screen: live, flight summary, status.
--- In full screen mode, ENTER, the wheel, a tap or a swipe changes page;
--- otherwise the page follows the flight (live while armed, summary after
+-- one) gets four pages like the B&W screen: live, flight summary, status,
+-- on/off. In full screen mode the wheel or a swipe goes through all of them.
+-- ENTER or a tap goes through the first three, and toggles on the on/off page
+-- (so paging with them can't switch it off by accident). Otherwise the page follows the flight (live while armed, summary after
 -- landing). Smaller zones show the score, last trick and combo.
 -- Coordinates are relative to the zone (EdgeTX 2.9+).
 
 local floor = math.floor
-local PAGES = 3
+local PAGES = 4
 local EV_NAMES = { "ROLL", "FRONT FLIP", "BACK FLIP", "CRASH", "ARMED", "DISARMED",
                    "NO CONFIRM", "TURTLE", "POWER LOOP", "SPIN", "ORBIT", "STYLE",
                    "NEW BEST", "MATTY FLIP", "JUICY FLICK" }
@@ -48,6 +49,7 @@ local function int(v) return tostring(floor(v + 0.5)) end
 -- Status word and its colour.
 local function status(R)
   local D = R.D
+  if R.off then return "OFF", C.dim end
   if not R.linkUp then return "NO LINK", C.hot end
   if R.armedState == nil then return "NO FM", C.hot end
   if D.armed then
@@ -87,13 +89,13 @@ local function header(R, w, title)
   return hh
 end
 
-local function footer(R, w, h, full)
+local function footer(R, w, h, full, hint)
   local y = h - H[SMLSIZE] - 4
   -- page dots, bottom right
   for i = 1, PAGES do
     rect(w - 8 - (PAGES - i) * 12 - 6, y + H[SMLSIZE] / 2 - 3, 6, 6, i == R.page and C.accent or C.line)
   end
-  if full then text(8, y, "ENTER / TAP: NEXT PAGE", SMLSIZE, C.dim) end
+  if full then text(8, y, hint or "ENTER / TAP: NEXT PAGE", SMLSIZE, C.dim) end
 end
 
 ---------------------------------------------------------------------------
@@ -244,7 +246,17 @@ local function drawStatus(R, w, h, full)
   line(x2, y, cw, "LUA MEM", floor(collectgarbage("count")) .. " KB")
   y = y + step
   if R.D.pending ~= 0 then text(10, y, "CHECKING TRICK...", SMLSIZE + BLINK, C.accent) end
-  footer(R, w, h, full)
+  footer(R, w, h, full, "WHEEL / SWIPE: ON/OFF")
+end
+
+local function drawPower(R, w, h, full)
+  local y = header(R, w, "TRICKY STICKS FPV")
+  local s, c = "ON", C.ok
+  if R.off then s, c = "OFF", C.dim end
+  text((w - width(s, XXLSIZE)) / 2, y + (h - y - H[XXLSIZE]) / 2, s, XXLSIZE, c)
+  local locked = R.armedState or R.D.armed
+  footer(R, w, h, true, locked and "DISARM TO CHANGE"
+    or full and "ENTER / TAP: CHANGE" or "FULL SCREEN TO CHANGE")
 end
 
 ---------------------------------------------------------------------------
@@ -260,7 +272,7 @@ local function drawCompact(R, w, h)
   local fonts = { XXLSIZE, DBLSIZE, MIDSIZE, 0, SMLSIZE }
   local f = SMLSIZE
   local avail = h - 4 - (withText and S * 2 + 2 or 0)
-  local score = int(D.score)
+  local score = R.off and "OFF" or int(D.score)
   for i = 1, #fonts do
     if H[fonts[i]] <= avail and width(score, fonts[i]) <= w - 20 then f = fonts[i]; break end
   end
@@ -293,8 +305,9 @@ return function(R, zone, event, touch)
   if not big then return drawCompact(R, w, h) end
 
   if full and event ~= 0 then
-    if event == EVT_VIRTUAL_NEXT or event == EVT_VIRTUAL_ENTER or event == EVT_TOUCH_TAP
-        or (touch and touch.swipeLeft) then
+    if event == EVT_VIRTUAL_ENTER or event == EVT_TOUCH_TAP then
+      if R.page == PAGES then R.toggle() else R.page = R.page % (PAGES - 1) + 1 end
+    elseif event == EVT_VIRTUAL_NEXT or (touch and touch.swipeLeft) then
       R.page = R.page % PAGES + 1
     elseif event == EVT_VIRTUAL_PREV or (touch and touch.swipeRight) then
       R.page = (R.page + PAGES - 2) % PAGES + 1
@@ -302,5 +315,6 @@ return function(R, zone, event, touch)
   end
   if R.page == 1 then drawLive(R, w, h, full)
   elseif R.page == 2 then drawSummary(R, w, h, full)
-  else drawStatus(R, w, h, full) end
+  elseif R.page == 3 then drawStatus(R, w, h, full)
+  else drawPower(R, w, h, full) end
 end

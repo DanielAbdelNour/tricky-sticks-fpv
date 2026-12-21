@@ -1,10 +1,12 @@
--- Tricky Sticks FPV: the radio screen (128x64), three pages. ENTER or the
--- wheel switches pages. trick.lua only loads this while the screen is shown,
--- to save memory. R is the radio module (radio.lua) with the shared state.
+-- Tricky Sticks FPV: the radio screen (128x64), four pages. The wheel goes
+-- through all of them. ENTER goes through the first three, and toggles on the
+-- on/off page (so paging with ENTER can't switch it off by accident).
+-- trick.lua only loads this while the screen is shown, to save memory. R is
+-- the radio module (radio.lua) with the shared state.
 
 local floor = math.floor
 local S = SMLSIZE
-local PAGES = 3
+local PAGES = 4
 local EV_NAMES = { "ROLL", "FRONT FLIP", "BACK FLIP", "CRASH", "ARMED", "DISARMED",
                    "NO CONFIRM", "TURTLE", "POWER LOOP", "SPIN", "ORBIT", "STYLE",
                    "NEW BEST", "MATTY FLIP", "JUICY FLICK" }
@@ -21,18 +23,18 @@ local function title(R, text)
   lcd.drawFilledRectangle(0, 0, LCD_W, 9)
   lcd.drawText(1, 1, text, S + INVERS)
   local st
-  if not R.linkUp then st = "NO LINK"
+  if R.off then st = "OFF"
+  elseif not R.linkUp then st = "NO LINK"
   elseif R.armedState == nil then st = "NO FM"
   elseif D.armed then st = D.turtle and "TURTLE" or "ARMED"
   else st = "DISARMED" end
   lcd.drawText(LCD_W - 1, 1, st, S + INVERS + RIGHT)
 end
 
-local function mspText(N, short)
-  if not N then return short and "MSP n/a" or "N/A" end
-  if N.known then return short and "MSP ok" or "OK" end
-  if N.gaveUp then return short and "MSP fail" or "NO REPLY" end
-  return short and "MSP ..." or "READING"
+local function mspText(N)
+  if not N then return "MSP n/a" end
+  if N.known then return "MSP ok" end
+  return N.gaveUp and "MSP fail" or "MSP ..."
 end
 
 local function drawLive(R)
@@ -72,7 +74,7 @@ local function drawLive(R)
   else
     lcd.drawText(x, 51, "ATT --", S)
   end
-  lcd.drawText(lcd.getLastRightPos() + 5, 51, mspText(R.N, true), S)
+  lcd.drawText(lcd.getLastRightPos() + 5, 51, mspText(R.N), S)
 end
 
 local function drawSummary(R)
@@ -107,7 +109,7 @@ local function drawDiag(R)
   lcd.drawText(34, 12, "ATT", S)
   if R.attOk then
     lcd.drawNumber(52, 12, R.attHz, S + (R.attHz < 5 and BLINK or 0))
-    lcd.drawText(64, 12, "HZ", S)
+    lcd.drawText(64, 12, "Hz", S)
   else
     lcd.drawText(52, 12, "--", S)
   end
@@ -117,20 +119,28 @@ local function drawDiag(R)
   lcd.drawText(34, 22, R.sticksOk and "OK" or "??", S)
   lcd.drawText(80, 22, "MEM", S)            -- Lua memory in use, KB
   lcd.drawNumber(98, 22, floor(collectgarbage("count")), S)
-  lcd.drawText(0, 32, "MSP", S)
-  lcd.drawText(20, 32, mspText(N, false), S)
+  lcd.drawText(0, 32, mspText(N), S)
   if N then pair(64, 32, "WRITES", N.writes) end
   lcd.drawText(0, 42, "NAME", S)
   if N and N.known then lcd.drawText(24, 42, N.orig or "(unknown)", S) end
-  if R.D.pending ~= 0 then lcd.drawText(0, 52, "CHECKING TRICK...", S + BLINK) end
+  if R.D.pending ~= 0 then lcd.drawText(0, 50, "CHECKING TRICK...", S + BLINK) end
+  lcd.drawText(0, 57, "WHEEL: ON/OFF", S)
 end
 
 return function(R, event)
-  if event == EVT_VIRTUAL_ENTER or event == EVT_VIRTUAL_NEXT then
+  if event == EVT_VIRTUAL_ENTER then
+    if R.page == PAGES then R.toggle() else R.page = R.page % (PAGES - 1) + 1 end
+  elseif event == EVT_VIRTUAL_NEXT then
     R.page = R.page % PAGES + 1
   elseif event == EVT_VIRTUAL_PREV then
     R.page = (R.page + PAGES - 2) % PAGES + 1
   end
   lcd.clear()
-  if R.page == 1 then drawLive(R) elseif R.page == 2 then drawSummary(R) else drawDiag(R) end
+  if R.page == 1 then drawLive(R) elseif R.page == 2 then drawSummary(R)
+  elseif R.page == 3 then drawDiag(R)
+  else                             -- on/off page
+    title(R, "TRICKS")
+    lcd.drawText(48, 22, R.off and "OFF" or "ON", DBLSIZE)
+    lcd.drawText(0, 57, (R.armedState or R.D.armed) and "DISARM TO CHANGE" or "ENTER: change", S)
+  end
 end

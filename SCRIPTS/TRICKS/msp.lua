@@ -178,7 +178,7 @@ function M.newName(cfg, L, msgs)
     tries = 0, lastReadT = -1e9,
     written = nil,     -- what we believe the FC currently shows
     lastWriteT = -1e9, ackPending = false,
-    lastReplyT = -1e9, writes = 0,
+    writes = 0,
   }
 end
 
@@ -202,26 +202,18 @@ function M.relink(N)
   N.written, N.ackPending = nil, false
 end
 
-local function onNameReply(N, s)
-  if M.looksOurs(N, s) then
-    -- Script restarted mid-session: keep any original we already had.
-  else
-    N.orig = s
-  end
-  N.known = true
-  N.written = s
-end
-
 -- desired: text to show, or nil to restore the original. linkUp: RF link ok.
 function M.nameTick(N, t, desired, linkUp)
   local L, cfg = N.L, N.cfg
   M.pump(L)
   local cmd, err = M.poll(L)
   if cmd == M.MSP_NAME and not err then
-    N.lastReplyT = t
-    onNameReply(N, M.rxString(L))
+    local s = M.rxString(L)
+    -- Our own text (script restarted mid-session) is not the original name:
+    -- keep any original we already had.
+    if not M.looksOurs(N, s) then N.orig = s end
+    N.known, N.written = true, s
   elseif cmd == M.MSP_SET_NAME then
-    N.lastReplyT = t
     N.ackPending = false
   end
 
